@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CONQUER PLUS 2.0 - Marketplace & P2P</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Socket.io para comunicación en tiempo real -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-5xl bg-slate-800 border border-slate-700 rounded-xl shadow-2xl p-6 flex flex-col gap-6 h-[680px]">
+        
+        <!-- SECCIÓN DE AUTENTICACIÓN -->
+        <div id="auth-section" class="flex flex-col items-center justify-center my-auto gap-5 max-w-md mx-auto w-full">
+            <div class="text-center">
+                <h1 class="text-3xl font-extrabold bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent tracking-wide">
+                    CONQUER PLUS 2.0
+                </h1>
+                <p class="text-xs text-slate-400 mt-1">Plataforma oficial de compraventa y mediación P2P.</p>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-700/80 p-6 rounded-xl flex flex-col gap-4 w-full shadow-inner">
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400 font-medium">Usuario:</label>
+                    <input type="text" id="auth-user" placeholder="Tu nombre de usuario" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400 font-medium">Contraseña:</label>
+                    <input type="password" id="auth-pass" placeholder="••••••••" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="flex gap-2 mt-3">
+                    <button onclick="handleAuth('login')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 rounded-lg transition text-sm shadow">
+                        Iniciar Sesión
+                    </button>
+                    <button onclick="handleAuth('register')" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium py-2 rounded-lg transition text-sm shadow">
+                        Registrarse (Cliente)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- INTERFAZ PRINCIPAL -->
+        <div id="app-interface" class="hidden flex flex-col h-full gap-4">
+            
+            <div class="flex justify-between items-center bg-slate-900/60 p-3 rounded-lg border border-slate-700/60">
+                <div class="flex items-center gap-3">
+                    <span class="font-black text-emerald-400 tracking-wider text-sm hidden sm:inline">CONQUER PLUS 2.0</span>
+                    <span id="role-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase">Rol</span>
+                    <span id="logged-user-display" class="text-xs text-slate-300 font-semibold"></span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="connection-status" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                        Conectando...
+                    </span>
+                    <button onclick="logout()" class="text-xs bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 px-3 py-1 rounded border border-rose-500/30 transition">
+                        Cerrar Sesión
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pestañas de Navegación -->
+            <div class="flex border-b border-slate-700 gap-4 text-sm font-medium">
+                <button onclick="switchTab('marketplace')" id="tab-marketplace" class="pb-2 text-emerald-400 border-b-2 border-emerald-400 transition">Panel de Ventas (Marketplace)</button>
+                <button onclick="switchTab('chat')" id="tab-chat" class="pb-2 text-slate-400 hover:text-slate-200 transition">Centro de Mensajes / Chat</button>
+            </div>
+
+            <!-- CONTENIDO DE PESTAÑA: MARKETPLACE -->
+            <div id="view-marketplace" class="flex-1 flex flex-col gap-4 overflow-hidden">
+                <div class="flex justify-between items-center bg-slate-900 p-3 rounded-lg border border-slate-700">
+                    <span class="text-xs text-slate-300 font-medium">Artículos disponibles publicados por la comunidad:</span>
+                    <button onclick="openPublishModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-1.5 rounded-lg text-xs transition shadow">
+                        + Publicar Artículo
+                    </button>
+                </div>
+                
+                <!-- Grid de Artículos -->
+                <div id="products-grid" class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-4 p-1">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+
+            <!-- CONTENIDO DE PESTAÑA: CHAT Y MEDIACIÓN -->
+            <div id="view-chat" class="hidden flex-1 flex gap-4 overflow-hidden">
+                <!-- Panel Admin -->
+                <div id="admin-panel" class="hidden w-1/3 bg-slate-950 border border-slate-700 rounded-lg flex flex-col overflow-hidden">
+                    <div class="p-3 bg-slate-900 border-b border-slate-700 text-xs font-semibold text-emerald-400 flex justify-between items-center">
+                        <span>Clientes y Compradores</span>
+                        <span class="text-[10px] bg-emerald-500/20 px-2 py-0.5 rounded text-emerald-300">Mediador Oficial</span>
+                    </div>
+                    <div id="rooms-list" class="flex-1 overflow-y-auto divide-y divide-slate-800"></div>
+                </div>
+
+                <!-- Ventana de Chat Directo -->
+                <div class="flex-1 bg-slate-950 border border-slate-700 rounded-lg flex flex-col overflow-hidden">
+                    <div id="chat-header" class="p-3 bg-slate-900 border-b border-slate-700 text-xs font-semibold text-slate-300">
+                        Soporte e Intermediación CONQUER PLUS 2.0
+                    </div>
+                    
+                    <div id="chat-messages" class="flex-1 p-4 overflow-y-auto flex flex-col gap-3 text-sm">
+                        <div class="text-center text-slate-500 italic my-auto">Selecciona un artículo en el Marketplace para iniciar la compra con mediación.</div>
+                    </div>
+
+                    <form onsubmit="sendMessage(event)" class="p-3 bg-slate-900 border-t border-slate-700 flex gap-2">
+                        <input type="text" id="message-input" placeholder="Escribe tu mensaje..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-5 py-2 rounded-lg transition text-sm shadow-md">
+                            Enviar
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- MODAL DE PUBLICACIÓN DE ARTÍCULO -->
+    <div id="publish-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 max-w-md w-full flex flex-col gap-4 shadow-2xl">
+            <h3 class="text-lg font-bold text-slate-100">Publicar Artículo en CONQUER PLUS 2.0</h3>
+            
+            <div class="flex flex-col gap-1">
+                <label class="text-xs text-slate-400">Título del Artículo:</label>
+                <input type="text" id="p-title" placeholder="Ej. Cuenta nivel 50 / Item exclusivo" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400">Precio:</label>
+                    <input type="number" id="p-price" placeholder="100" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-xs text-slate-400">Moneda:</label>
+                    <select id="p-currency" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                        <option value="CPS">CPS</option>
+                        <option value="$">$ (USD)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <label class="text-xs text-slate-400">Imagen del Dispositivo (PC / Teléfono):</label>
+                <input type="file" id="p-image-file" accept="image/*" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs text-slate-300 file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
+            </div>
+
+            <div class="flex justify-end gap-2 mt-2">
+                <button onclick="closePublishModal()" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded text-xs text-slate-200 transition">Cancelar</button>
+                <button onclick="publishProduct()" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded text-xs text-white transition font-medium">Publicar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lógica General -->
+    <script>
+        let socket;
+        let currentUser = null;
+        let currentTargetUser = null; 
+        let activeRooms = {};
+        let allProducts = [];
+
+        const MASTER_ADMIN = { username: "admin", password: "admin123" };
+
+        const statusEl = document.getElementById('connection-status');
+        const chatMessages = document.getElementById('chat-messages');
+        const messageInput = document.getElementById('message-input');
+        const roomsListEl = document.getElementById('rooms-list');
+        const chatHeader = document.getElementById('chat-header');
+        const productsGrid = document.getElementById('products-grid');
+
+        function getUsersDB() {
+            return JSON.parse(localStorage.getItem('conquer_users_db') || '{}');
+        }
+
+        function saveUsersDB(db) {
+            localStorage.setItem('conquer_users_db', JSON.stringify(db));
+        }
+
+        function getProductsDB() {
+            return JSON.parse(localStorage.getItem('conquer_products_db') || '[]');
+        }
+
+        function saveProductsDB(prods) {
+            localStorage.setItem('conquer_products_db', JSON.stringify(prods));
+        }
+
+        function handleAuth(action) {
+            const username = document.getElementById('auth-user').value.trim();
+            const password = document.getElementById('auth-pass').value.trim();
+
+            if (!username || !password) return alert("Rellena todos los campos.");
+
+            if (username.toLowerCase() === MASTER_ADMIN.username) {
+                if (action === 'register') return alert("Este usuario está reservado.");
+                if (password !== MASTER_ADMIN.password) return alert("Contraseña de admin incorrecta.");
+                currentUser = { username: MASTER_ADMIN.username, role: 'admin' };
+                startAppSession();
+                return;
+            }
+
+            let db = getUsersDB();
+            if (action === 'register') {
+                if (db[username]) return alert("El usuario ya existe.");
+                db[username] = { password, role: 'user' };
+                saveUsersDB(db);
+                alert("¡Registro exitoso!");
+            } else {
+                if (!db[username] || db[username].password !== password) return alert("Credenciales incorrectas.");
+                currentUser = { username, role: 'user' };
+                startAppSession();
+            }
+        }
+
+        function startAppSession() {
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('app-interface').classList.remove('hidden');
+            document.getElementById('logged-user-display').textContent = `Cuenta: ${currentUser.username}`;
+            
+            const badge = document.getElementById('role-badge');
+            if (currentUser.role === 'admin') {
+                badge.textContent = 'Admin (Intermediario)';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                document.getElementById('admin-panel').classList.remove('hidden');
+            } else {
+                badge.textContent = 'Cliente';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase bg-blue-500/20 text-blue-400 border border-blue-500/30';
+            }
+
+            loadProducts();
+            connectSocket();
+        }
+
+        function logout() {
+            if (socket) socket.disconnect();
+            currentUser = null;
+            currentTargetUser = null;
+            document.getElementById('app-interface').classList.add('hidden');
+            document.getElementById('auth-section').classList.remove('hidden');
+            document.getElementById('auth-user').value = '';
+            document.getElementById('auth-pass').value = '';
+            chatMessages.innerHTML = '';
+        }
+
+        function switchTab(tab) {
+            ['marketplace', 'chat'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).className = "pb-2 text-slate-400 hover:text-slate-200 transition border-b-2 border-transparent";
+            });
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).className = "pb-2 text-emerald-400 border-b-2 border-emerald-400 transition font-medium";
+        }
+
+        function openPublishModal() { 
+            document.getElementById('p-title').value = '';
+            document.getElementById('p-price').value = '';
+            document.getElementById('p-image-file').value = '';
+            document.getElementById('publish-modal').classList.remove('hidden'); 
+        }
+
+        function closePublishModal() { document.getElementById('publish-modal').classList.add('hidden'); }
+
+        function publishProduct() {
+            const title = document.getElementById('p-title').value.trim();
+            const price = document.getElementById('p-price').value.trim();
+            const currency = document.getElementById('p-currency').value;
+            const fileInput = document.getElementById('p-image-file');
+
+            if (!title || !price) return alert("Rellena el título y el precio.");
+
+            if (fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    saveAndFinishPublish(title, price, currency, e.target.result);
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            } else {
+                saveAndFinishPublish(title, price, currency, 'https://via.placeholder.com/300x200?text=Sin+Imagen');
+            }
+        }
+
+        function saveAndFinishPublish(title, price, currency, imageBase64) {
+            const newProduct = {
+                id: Date.now(),
+                seller: currentUser.username,
+                title,
+                price,
+                currency,
+                image: imageBase64,
+                sold: false
+            };
+
+            let prods = getProductsDB();
+            prods.unshift(newProduct);
+            saveProductsDB(prods);
+
+            closePublishModal();
+            loadProducts();
+            alert("¡Artículo publicado con éxito en CONQUER PLUS 2.0!");
+        }
+
+        function loadProducts() {
+            allProducts = getProductsDB();
+            productsGrid.innerHTML = '';
+
+            if (allProducts.length === 0) {
+                productsGrid.innerHTML = '<div class="col-span-3 text-center text-xs text-slate-500 py-10">No hay artículos publicados todavía.</div>';
+                return;
+            }
+
+            allProducts.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-700 rounded-lg overflow-hidden flex flex-col justify-between shadow-md relative";
+                
+                const soldBadge = p.sold 
+                    ? `<div class="absolute top-2 right-2 bg-rose-600 text-white font-bold text-[10px] px-2 py-0.5 rounded shadow">VENDIDO</div>` 
+                    : '';
+
+                let actionButton = '';
+                if (p.sold) {
+                    actionButton = `<button disabled class="mt-2 w-full bg-slate-800 text-slate-500 font-medium py-1.5 rounded text-xs cursor-not-allowed">Artículo Vendido</button>`;
+                } else {
+                    actionButton = `<button onclick="buyProduct(${p.id})" class="mt-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-1.5 rounded text-xs transition shadow">Comprar / Negociar</button>`;
+                }
+
+                let deleteButton = '';
+                if (currentUser.role === 'admin' || currentUser.username === p.seller) {
+                    deleteButton = `<button onclick="deleteProduct(${p.id})" class="mt-1 w-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-medium py-1 rounded text-[11px] transition">🗑️ Eliminar Artículo</button>`;
+                }
+
+                card.innerHTML = `
+                    <div class="h-32 bg-slate-950 overflow-hidden relative">
+                        <img src="${p.image}" class="w-full h-full object-cover ${p.sold ? 'opacity-50 grayscale' : ''}" onerror="this.src='https://via.placeholder.com/300x200?text=Error+Imagen'">
+                        ${soldBadge}
+                    </div>
+                    <div class="p-3 flex flex-col gap-1 flex-1 justify-between">
+                        <div>
+                            <span class="text-[10px] text-slate-400">Vendedor: ${p.seller}</span>
+                            <h4 class="text-xs font-bold text-slate-100 line-clamp-1">${p.title}</h4>
+                            <span class="text-sm font-extrabold text-emerald-400 mt-1 block">${p.price} ${p.currency}</span>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            ${actionButton}
+                            ${deleteButton}
+                        </div>
+                    </div>
+                `;
+                productsGrid.appendChild(card);
+            });
+        }
+
+        function buyProduct(productId) {
+            let prods = getProductsDB();
+            const index = prods.findIndex(p => p.id === productId);
+            if (index === -1) return;
+
+            prods[index].sold = true;
+            saveProductsDB(prods);
+            loadProducts();
+
+            const product = prods[index];
+            switchTab('chat');
+
+            if (currentUser.role === 'user') {
+                const textMsg = `Hola Admin, quiero comprar el artículo "${product.title}" publicado por "${product.seller}" por un valor de ${product.price} ${product.currency}. ¿Me ayudas con la mediación en CONQUER PLUS 2.0?`;
+                socket.emit('user-message', textMsg);
+                appendMessage('Tú', textMsg, 'bg-blue-600 text-white ml-auto');
+            } else {
+                alert("Has marcado el producto como vendido. Revisa el chat para gestionar la operación.");
+            }
+        }
+
+        function deleteProduct(productId) {
+            if (!confirm("¿Estás seguro de eliminar este artículo del Marketplace?")) return;
+
+            let prods = getProductsDB();
+            prods = prods.filter(p => p.id !== productId);
+            saveProductsDB(prods);
+            loadProducts();
+        }
+
+        function connectSocket() {
+            socket = io('https://socket-io-chat-example.herokuapp.com', {
+                transports: ['websocket', 'polling']
+            });
+
+            socket.on('connect', () => {
+                statusEl.textContent = 'En línea';
+                statusEl.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+                socket.emit('authenticate', currentUser);
+            });
+
+            socket.on('disconnect', () => {
+                statusEl.textContent = 'Desconectado';
+                statusEl.className = "px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30";
+            });
+
+            if (currentUser.role === 'admin') {
+                socket.on('update-users-list', (users) => {
+                    renderRoomsList(users);
+                });
+
+                socket.on('user-message', (data) => {
+                    if (!activeRooms[data.username]) activeRooms[data.username] = [];
+                    activeRooms[data.username].push({ sender: data.username, text: data.text });
+
+                    if (currentTargetUser === data.username) {
+                        appendMessage(data.username, data.text, 'bg-slate-800 text-slate-200');
+                    } else {
+                        highlightRoom(data.username);
+                    }
+                });
+            } else {
+                socket.on('admin-message', (text) => {
+                    appendMessage('Administrador (Mediador)', text, 'bg-emerald-600/30 text-emerald-200 border border-emerald-500/30');
+                });
+            }
+        }
+
+        function sendMessage(e) {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text) return;
+
+            if (currentUser.role === 'user') {
+                socket.emit('user-message', text);
+                appendMessage('Tú', text, 'bg-blue-600 text-white ml-auto');
+            } else {
+                if (!currentTargetUser) return alert('Selecciona un cliente de la lista.');
+                socket.emit('admin-message', { targetUser: currentTargetUser, text });
+                
+                if (!activeRooms[currentTargetUser]) activeRooms[currentTargetUser] = [];
+                activeRooms[currentTargetUser].push({ sender: 'Tú', text });
+                
+                appendMessage('Tú (Admin)', text, 'bg-emerald-600 text-white ml-auto');
+            }
+            messageInput.value = '';
+        }
+
+        function renderRoomsList(users) {
+            roomsListEl.innerHTML = '';
+            const clientUsers = users.filter(u => u.username !== MASTER_ADMIN.username);
+
+            if (clientUsers.length === 0) {
+                roomsListEl.innerHTML = '<div class="p-4 text-xs text-slate-500 text-center">No hay clientes conectados</div>';
+                return;
+            }
+
+            clientUsers.forEach(userObj => {
+                const username = userObj.username;
+                const div = document.createElement('div');
+                div.className = `p-3 text-xs cursor-pointer hover:bg-slate-900 transition flex justify-between items-center ${currentTargetUser === username ? 'bg-slate-900 border-l-4 border-emerald-500' : ''}`;
+                div.innerHTML = `<span>👤 ${username}</span><span id="badge-${username}" class="hidden w-2 h-2 rounded-full bg-emerald-500"></span>`;
+                div.onclick = () => selectUser(username);
+                roomsListEl.appendChild(div);
+            });
+        }
+
+        function selectUser(username) {
+            currentTargetUser = username;
+            chatHeader.textContent = `Mediando con: ${username}`;
+            chatMessages.innerHTML = '';
+            
+            const badge = document.getElementById(`badge-${username}`);
+            if (badge) badge.classList.add('hidden');
+
+            if (activeRooms[username]) {
+                activeRooms[username].forEach(msg => {
+                    const style = msg.sender === 'Tú' ? 'bg-emerald-600 text-white ml-auto' : 'bg-slate-800 text-slate-200';
+                    appendMessage(msg.sender, msg.text, style);
+                });
+            }
+        }
+
+        function highlightRoom(username) {
+            const badge = document.getElementById(`badge-${username}`);
+            if (badge && currentTargetUser !== username) badge.classList.remove('hidden');
+        }
+
+        function appendMessage(sender, text, styleClass) {
+            if (chatMessages.innerHTML.includes('Selecciona un artículo')) chatMessages.innerHTML = '';
+            const div = document.createElement('div');
+            div.className = `max-w-[80%] rounded-lg px-3 py-2 text-xs flex flex-col gap-1 ${styleClass}`;
+            div.innerHTML = `<span class="text-[10px] opacity-70 font-semibold">${sender}</span><span>${text}</span>`;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+    </script>
+</body>
+</html>
